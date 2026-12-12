@@ -26,9 +26,38 @@ describe("Wrap Guide preferred line length", () => {
   }
 
   it("draws a single guide at the core preferred line length", () => {
+    const line = guide.element.firstElementChild;
     expectGuideAt(80);
     lumine.config.set("editor.preferredLineLength", 100);
     expectGuideAt(100);
+    expect(guide.element.firstElementChild).toBe(line);
+  });
+
+  it("coalesces activation updates and ignores a copied frame after teardown", () => {
+    guide.guideFrame.cancel();
+    const owner = editor.getElement().ownerDocument.defaultView;
+    const callbacks = [];
+    const request = spyOn(owner, "requestAnimationFrame").and.callFake((callback) =>
+      callbacks.push(callback),
+    );
+    const cancel = spyOn(owner, "cancelAnimationFrame");
+    const update = spyOn(guide, "updateGuide").and.callThrough();
+    try {
+      guide.scheduleGuideUpdate();
+      guide.scheduleGuideUpdate();
+      expect(callbacks.length).toBe(1);
+      callbacks[0](1);
+      expect(update).toHaveBeenCalledTimes(1);
+
+      guide.scheduleGuideUpdate();
+      guide.destroy();
+      expect(cancel).toHaveBeenCalledWith(2);
+      callbacks[1](2);
+      expect(update).toHaveBeenCalledTimes(1);
+    } finally {
+      request.and.callThrough();
+      cancel.and.callThrough();
+    }
   });
 
   it("ignores obsolete saved package column settings", () => {
