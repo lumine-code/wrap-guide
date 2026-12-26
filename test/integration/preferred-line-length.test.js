@@ -1,4 +1,3 @@
-const { isDeepStrictEqual } = require("node:util");
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 describe("Wrap Guide preferred line length", () => {
@@ -55,7 +54,7 @@ describe("Wrap Guide preferred line length", () => {
 
       guide.scheduleGuideUpdate();
       guide.destroy();
-      assert.ok(cancel.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [2])));
+      globalThis.assertCalledWith(cancel, 2);
       callbacks[1](2);
       assert.equal(update.mock.callCount(), 1);
     } finally {
@@ -101,10 +100,7 @@ describe("Wrap Guide preferred line length", () => {
     lumine.config.set("editor.preferredLineLength", 90);
 
     expectGuideAt(90);
-    assert.deepEqual(
-      lumine.config.set.mock.calls.map((call) => call.arguments),
-      [["editor.preferredLineLength", 90]],
-    );
+    assert.deepEqual(globalThis.callArgs(lumine.config.set), [["editor.preferredLineLength", 90]]);
   });
 
   it("releases the model width subscription when the package deactivates", async (t) => {
