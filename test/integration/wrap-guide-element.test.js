@@ -1,10 +1,12 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 /*
  * decaffeinate suggestions:
  * DS101: Remove unnecessary use of Array.from
  * DS102: Remove unnecessary code created because of implicit returns
  * Full docs: https://github.com/decaffeinate/decaffeinate/blob/main/docs/suggestions.md
  */
-const { getLeftPosition } = require("./helpers");
+const { getLeftPosition } = require("../helpers");
 
 async function waitForCondition(condition, description) {
   const startTime = performance.now();
@@ -33,7 +35,7 @@ describe("WrapGuideElement", function () {
       workspaceElement.style.height = "200px";
       workspaceElement.style.width = "1500px";
 
-      jasmine.attachToDOM(workspaceElement);
+      globalThis.attachToDOM(workspaceElement);
 
       await lumine.packages.activatePackage("wrap-guide");
 
@@ -61,10 +63,10 @@ describe("WrapGuideElement", function () {
       };
 
       it("appends a wrap guide to all existing and new editors", async function () {
-        expect(lumine.workspace.getTextEditors().length).toBe(1);
+        assert.equal(lumine.workspace.getTextEditors().length, 1);
 
-        expect(getWrapGuides().length).toBe(1);
-        expect(getLeftPosition(getWrapGuides()[0][0])).toBeGreaterThan(0);
+        assert.equal(getWrapGuides().length, 1);
+        assert.ok(getLeftPosition(getWrapGuides()[0][0]) > 0);
 
         (
           await lumine.workspace.copyPaneItem(lumine.workspace.getActivePane().getActiveItem(), {
@@ -72,36 +74,38 @@ describe("WrapGuideElement", function () {
             splitDirection: "right",
           })
         ).pane;
-        expect(lumine.workspace.getTextEditors().length).toBe(2);
-        expect(getWrapGuides().length).toBe(2);
-        expect(getLeftPosition(getWrapGuides()[0][0])).toBeGreaterThan(0);
-        expect(getLeftPosition(getWrapGuides()[1][0])).toBeGreaterThan(0);
+        assert.equal(lumine.workspace.getTextEditors().length, 2);
+        assert.equal(getWrapGuides().length, 2);
+        assert.ok(getLeftPosition(getWrapGuides()[0][0]) > 0);
+        assert.ok(getLeftPosition(getWrapGuides()[1][0]) > 0);
       });
 
       it("positions the guide at the configured column", function () {
         const width = editor.getDefaultCharWidth() * wrapGuide.getDefaultColumn();
-        expect(width).toBeGreaterThan(0);
-        expect(Math.abs(getLeftPosition(wrapGuide.firstChild) - width)).toBeLessThan(1);
-        expect(wrapGuide).toBeVisible();
+        assert.ok(width > 0);
+        assert.ok(Math.abs(getLeftPosition(wrapGuide.firstChild) - width) < 1);
+        assert.ok(wrapGuide.offsetWidth !== 0 || wrapGuide.offsetHeight !== 0);
       });
     });
 
     describe("when the font size changes", function () {
       it("updates the wrap guide position", async () => {
         const initial = getLeftPosition(wrapGuide.firstChild);
-        expect(initial).toBeGreaterThan(0);
+        assert.ok(initial > 0);
         const fontSize = lumine.config.get("editor.fontSize");
         lumine.config.set("editor.fontSize", fontSize + 10);
 
         await editorElement.getComponent().getNextUpdatePromise();
 
-        expect(getLeftPosition(wrapGuide.firstChild)).toBeGreaterThan(initial);
-        expect(wrapGuide.firstChild).toBeVisible();
+        assert.ok(getLeftPosition(wrapGuide.firstChild) > initial);
+        assert.ok(
+          wrapGuide.firstChild.offsetWidth !== 0 || wrapGuide.firstChild.offsetHeight !== 0,
+        );
       });
 
       it("updates the wrap guide position for hidden editors when they become visible", async function () {
         const initial = getLeftPosition(wrapGuide.firstChild);
-        expect(initial).toBeGreaterThan(0);
+        assert.ok(initial > 0);
 
         await lumine.workspace.open();
 
@@ -114,40 +118,44 @@ describe("WrapGuideElement", function () {
           "wrap guide position to update",
         );
 
-        expect(wrapGuide.firstChild).toBeVisible();
+        assert.ok(
+          wrapGuide.firstChild.offsetWidth !== 0 || wrapGuide.firstChild.offsetHeight !== 0,
+        );
       });
     });
 
     describe("when the column config changes", () =>
       it("updates the wrap guide position", function () {
         const initial = getLeftPosition(wrapGuide.firstChild);
-        expect(initial).toBeGreaterThan(0);
+        assert.ok(initial > 0);
         const column = lumine.config.get("editor.preferredLineLength");
         lumine.config.set("editor.preferredLineLength", column + 10);
-        expect(getLeftPosition(wrapGuide.firstChild)).toBeGreaterThan(initial);
-        expect(wrapGuide).toBeVisible();
+        assert.ok(getLeftPosition(wrapGuide.firstChild) > initial);
+        assert.ok(wrapGuide.offsetWidth !== 0 || wrapGuide.offsetHeight !== 0);
       }));
 
     describe("when the editor has a preferred length override", () => {
-      it("updates the guide from the model without writing configuration", async () => {
+      it("updates the guide from the model without writing configuration", async (t) => {
         const configured = lumine.config.get("editor.preferredLineLength", {
           scope: editor.getRootScopeDescriptor(),
         });
         const column = configured + 20;
-        spyOn(lumine.config, "set").and.callThrough();
+        t.mock.method(lumine.config, "set");
 
         await editor.update({ preferredLineLength: column });
 
-        expect(wrapGuide.getDefaultColumn()).toBe(column);
-        expect(getLeftPosition(wrapGuide.firstChild)).toBe(
+        assert.equal(wrapGuide.getDefaultColumn(), column);
+        assert.equal(
+          getLeftPosition(wrapGuide.firstChild),
           Math.round(editorElement.getDefaultCharacterWidth() * column),
         );
-        expect(lumine.config.set).not.toHaveBeenCalled();
-        expect(
+        assert.equal(lumine.config.set.mock.callCount(), 0);
+        assert.equal(
           lumine.config.get("editor.preferredLineLength", {
             scope: editor.getRootScopeDescriptor(),
           }),
-        ).toBe(configured);
+          configured,
+        );
       });
     });
 
@@ -160,10 +168,12 @@ describe("WrapGuideElement", function () {
         await conditionPromise(() => editorElement.component.getMaxScrollLeft() > 10);
 
         const initial = getLeftPosition(wrapGuide.firstChild);
-        expect(initial).toBeGreaterThan(0);
+        assert.ok(initial > 0);
         editorElement.setScrollLeft(10);
-        expect(getLeftPosition(wrapGuide.firstChild)).toBe(initial - 10);
-        expect(wrapGuide.firstChild).toBeVisible();
+        assert.equal(getLeftPosition(wrapGuide.firstChild), initial - 10);
+        assert.ok(
+          wrapGuide.firstChild.offsetWidth !== 0 || wrapGuide.firstChild.offsetHeight !== 0,
+        );
       }));
 
     describe("when the editor's grammar changes", function () {
@@ -172,16 +182,17 @@ describe("WrapGuideElement", function () {
         lumine.config.set("editor.preferredLineLength", 80, { scopeSelector: ".text.plain" });
         await waitForCondition(() => editor.getPreferredLineLength() === 20, "JavaScript width");
         const initial = getLeftPosition(wrapGuide.firstChild);
-        expect(initial).toBeGreaterThan(0);
-        expect(wrapGuide).toBeVisible();
+        assert.ok(initial > 0);
+        assert.ok(wrapGuide.offsetWidth !== 0 || wrapGuide.offsetHeight !== 0);
 
         editor.setGrammar(lumine.grammars.grammarForScopeName("text.plain"));
         await waitForCondition(() => editor.getPreferredLineLength() === 80, "plain text width");
-        expect(getLeftPosition(wrapGuide.firstChild)).toBeGreaterThan(initial);
-        expect(getLeftPosition(wrapGuide.firstChild)).toBe(
+        assert.ok(getLeftPosition(wrapGuide.firstChild) > initial);
+        assert.equal(
+          getLeftPosition(wrapGuide.firstChild),
           Math.round(editorElement.getDefaultCharacterWidth() * 80),
         );
-        expect(wrapGuide).toBeVisible();
+        assert.ok(wrapGuide.offsetWidth !== 0 || wrapGuide.offsetHeight !== 0);
       });
 
       it("listens for preferredLineLength updates for the new grammar", async function () {
@@ -194,17 +205,18 @@ describe("WrapGuideElement", function () {
           () => editor.getPreferredLineLength() === 20,
           "updated CoffeeScript width",
         );
-        expect(getLeftPosition(wrapGuide.firstChild)).toBeLessThan(initial);
-        expect(getLeftPosition(wrapGuide.firstChild)).toBe(
+        assert.ok(getLeftPosition(wrapGuide.firstChild) < initial);
+        assert.equal(
+          getLeftPosition(wrapGuide.firstChild),
           Math.round(editorElement.getDefaultCharacterWidth() * 20),
         );
       });
 
       it("listens for wrap-guide.enabled updates for the new grammar", function () {
         editor.setGrammar(lumine.grammars.grammarForScopeName("source.coffee"));
-        expect(wrapGuide).toBeVisible();
+        assert.ok(wrapGuide.offsetWidth !== 0 || wrapGuide.offsetHeight !== 0);
         lumine.config.set("wrap-guide.enabled", false, { scopeSelector: ".source.coffee" });
-        expect(wrapGuide).not.toBeVisible();
+        assert.ok(!(wrapGuide.offsetWidth !== 0 || wrapGuide.offsetHeight !== 0));
       });
     });
 
@@ -212,7 +224,7 @@ describe("WrapGuideElement", function () {
       it("::getDefaultColumn returns the scope-specific column value", function () {
         lumine.config.set("editor.preferredLineLength", 132, { scopeSelector: ".source.js" });
 
-        expect(wrapGuide.getDefaultColumn()).toBe(132);
+        assert.equal(wrapGuide.getDefaultColumn(), 132);
       });
 
       it("updates the guide when the scope-specific column changes", function () {
@@ -223,15 +235,15 @@ describe("WrapGuideElement", function () {
         lumine.config.set("editor.preferredLineLength", column + 10, {
           scopeSelector: ".source.js",
         });
-        expect(getLeftPosition(wrapGuide.firstChild)).toBeGreaterThan(initial);
+        assert.ok(getLeftPosition(wrapGuide.firstChild) > initial);
       });
 
       it("updates the guide when wrap-guide.enabled is set to false", function () {
-        expect(wrapGuide).toBeVisible();
+        assert.ok(wrapGuide.offsetWidth !== 0 || wrapGuide.offsetHeight !== 0);
 
         lumine.config.set("wrap-guide.enabled", false, { scopeSelector: ".source.js" });
 
-        expect(wrapGuide).not.toBeVisible();
+        assert.ok(!(wrapGuide.offsetWidth !== 0 || wrapGuide.offsetHeight !== 0));
       });
     });
   });
@@ -244,7 +256,7 @@ describe("WrapGuideElement", function () {
       workspaceElement = lumine.views.getView(lumine.workspace);
       workspaceElement.style.height = "200px";
       workspaceElement.style.width = "1500px";
-      jasmine.attachToDOM(workspaceElement);
+      globalThis.attachToDOM(workspaceElement);
 
       await lumine.packages.activatePackage("language-javascript");
       await lumine.packages.activatePackage("language-coffee-script");
@@ -256,19 +268,20 @@ describe("WrapGuideElement", function () {
     });
 
     function expectGuideAt(column) {
-      expect(wrapGuide.children.length).toBe(1);
-      expect(getLeftPosition(wrapGuide.firstChild)).toBe(
+      assert.equal(wrapGuide.children.length, 1);
+      assert.equal(
+        getLeftPosition(wrapGuide.firstChild),
         Math.round(
           column * editorElement.getDefaultCharacterWidth() - editorElement.getScrollLeft(),
         ),
       );
-      expect(wrapGuide).toBeVisible();
+      assert.ok(wrapGuide.offsetWidth !== 0 || wrapGuide.offsetHeight !== 0);
     }
 
     it("follows the model's wrap column independently of preferred line length", async () => {
       await editor.update({ softWrapMinColumn: 64, softWrapMaxColumn: 64 });
 
-      expect(lumine.config.get("editor.softWrapMaxColumn")).toBe(80);
+      assert.equal(lumine.config.get("editor.softWrapMaxColumn"), 80);
       expectGuideAt(64);
       lumine.config.set("editor.preferredLineLength", 100);
       expectGuideAt(64);
@@ -279,7 +292,7 @@ describe("WrapGuideElement", function () {
       expectGuideAt(90);
 
       await editor.update({ softWrapMinColumn: 90, softWrapMaxColumn: 60 });
-      expect(editor.isSoftWrapped()).toBe(true);
+      assert.equal(editor.isSoftWrapped(), true);
       expectGuideAt(60);
     });
 
@@ -300,20 +313,20 @@ describe("WrapGuideElement", function () {
 
       expectGuideAt(100);
       const initial = getLeftPosition(wrapGuide.firstChild);
-      expect(initial).toBeGreaterThan(editorElement.clientWidth);
+      assert.ok(initial > editorElement.clientWidth);
 
       editorElement.setScrollLeft(25);
-      expect(getLeftPosition(wrapGuide.firstChild)).toBe(initial - 25);
+      assert.equal(getLeftPosition(wrapGuide.firstChild), initial - 25);
       expectGuideAt(100);
     });
 
     it("hides for a local wrap override even when the unwrapped safety boundary is finite", async () => {
       await editor.update({ unwrappedLineLengthLimit: 50 });
       editor.setSoftWrapped(false);
-      expect(lumine.config.get("editor.softWrap")).toBe(true);
-      expect(editor.getSoftWrapColumn()).toBe(50);
-      expect(wrapGuide.children.length).toBe(0);
-      expect(wrapGuide).not.toBeVisible();
+      assert.equal(lumine.config.get("editor.softWrap"), true);
+      assert.equal(editor.getSoftWrapColumn(), 50);
+      assert.equal(wrapGuide.children.length, 0);
+      assert.ok(!(wrapGuide.offsetWidth !== 0 || wrapGuide.offsetHeight !== 0));
 
       editor.setSoftWrapped(true);
       expectGuideAt(editor.getSoftWrapColumn());
@@ -360,7 +373,7 @@ describe("WrapGuideElement", function () {
         workspaceElement.style.height = "200px";
         workspaceElement.style.width = "1500px";
 
-        jasmine.attachToDOM(workspaceElement);
+        globalThis.attachToDOM(workspaceElement);
 
         editor = lumine.workspace.getActiveTextEditor();
         editorElement = editor.getElement();
@@ -368,7 +381,7 @@ describe("WrapGuideElement", function () {
       });
 
       it("should generate wrap-guides as usual until wrapping is deactivated", () => {
-        expect(lumine.workspace.getTextEditors().length).toBe(2);
+        assert.equal(lumine.workspace.getTextEditors().length, 2);
         function getWrapGuides() {
           const wrapGuides = [];
           lumine.workspace.getTextEditors().forEach((editor) => {
@@ -380,19 +393,22 @@ describe("WrapGuideElement", function () {
           return wrapGuides;
         }
 
-        expect(lumine.config.get("editor.softWrap")).toBe(true);
-        expect(getWrapGuides().length).toBe(2);
+        assert.equal(lumine.config.get("editor.softWrap"), true);
+        assert.equal(getWrapGuides().length, 2);
 
         lumine.config.set("editor.softWrap", false, {
           scopeSelector: `.${editor.getGrammar().scopeName}`,
         });
 
-        expect([
-          lumine.config.get("editor.softWrap"),
-          lumine.config.get("editor.softWrap", { scope: editor.getRootScopeDescriptor() }),
-        ]).toEqual([true, false]);
+        assert.deepEqual(
+          [
+            lumine.config.get("editor.softWrap"),
+            lumine.config.get("editor.softWrap", { scope: editor.getRootScopeDescriptor() }),
+          ],
+          [true, false],
+        );
 
-        expect(getWrapGuides().length).toBe(1);
+        assert.equal(getWrapGuides().length, 1);
       });
     });
 
@@ -403,7 +419,7 @@ describe("WrapGuideElement", function () {
         workspaceElement.style.height = "200px";
         workspaceElement.style.width = "1500px";
 
-        jasmine.attachToDOM(workspaceElement);
+        globalThis.attachToDOM(workspaceElement);
 
         editor = lumine.workspace.getActiveTextEditor();
         editorElement = editor.getElement();
@@ -411,7 +427,7 @@ describe("WrapGuideElement", function () {
       });
 
       it("should not generate wrap-guides until wrapping is reactivated", () => {
-        expect(lumine.workspace.getTextEditors().length).toBe(2);
+        assert.equal(lumine.workspace.getTextEditors().length, 2);
         function getWrapGuides() {
           const wrapGuides = [];
           lumine.workspace.getTextEditors().forEach((editor) => {
@@ -423,19 +439,22 @@ describe("WrapGuideElement", function () {
           return wrapGuides;
         }
 
-        expect(lumine.config.get("editor.softWrap")).toBe(false);
-        expect(getWrapGuides().length).toBe(0);
+        assert.equal(lumine.config.get("editor.softWrap"), false);
+        assert.equal(getWrapGuides().length, 0);
 
         lumine.config.set("editor.softWrap", true, {
           scopeSelector: `.${editor.getGrammar().scopeName}`,
         });
 
-        expect([
-          lumine.config.get("editor.softWrap"),
-          lumine.config.get("editor.softWrap", { scope: editor.getRootScopeDescriptor() }),
-        ]).toEqual([false, true]);
+        assert.deepEqual(
+          [
+            lumine.config.get("editor.softWrap"),
+            lumine.config.get("editor.softWrap", { scope: editor.getRootScopeDescriptor() }),
+          ],
+          [false, true],
+        );
 
-        expect(getWrapGuides().length).toBe(1);
+        assert.equal(getWrapGuides().length, 1);
       });
     });
   });

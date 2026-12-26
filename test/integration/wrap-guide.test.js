@@ -1,4 +1,6 @@
-const { getWrapGuides, getLeftPosition } = require("./helpers");
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+const { getWrapGuides, getLeftPosition } = require("../helpers");
 
 describe("Wrap Guide", () => {
   let editor,
@@ -13,7 +15,7 @@ describe("Wrap Guide", () => {
     editorElement = editor.getElement();
     wrapGuide = editorElement.querySelector(".wrap-guide-container");
 
-    jasmine.attachToDOM(lumine.views.getView(lumine.workspace));
+    globalThis.attachToDOM(lumine.views.getView(lumine.workspace));
   });
 
   describe("package activation", () => {
@@ -22,18 +24,18 @@ describe("Wrap Guide", () => {
       const initialSize = main.subscriptions.disposables.size;
       for (let index = 0; index < 8; index++) {
         const temporary = await lumine.workspace.open();
-        expect(main.wrapGuides.has(temporary)).toBe(true);
-        expect(main.subscriptions.disposables.size).toBe(initialSize + 1);
+        assert.equal(main.wrapGuides.has(temporary), true);
+        assert.equal(main.subscriptions.disposables.size, initialSize + 1);
         temporary.destroy();
-        expect(main.wrapGuides.has(temporary)).toBe(false);
-        expect(main.subscriptions.disposables.size).toBe(initialSize);
+        assert.equal(main.wrapGuides.has(temporary), false);
+        assert.equal(main.subscriptions.disposables.size, initialSize);
       }
     });
 
     it("appends a wrap guide to all existing and new editors", async () => {
-      expect(lumine.workspace.getTextEditors().length).toBe(1);
-      expect(getWrapGuides().length).toBe(1);
-      expect(getLeftPosition(getWrapGuides()[0])).toBeGreaterThan(0);
+      assert.equal(lumine.workspace.getTextEditors().length, 1);
+      assert.equal(getWrapGuides().length, 1);
+      assert.ok(getLeftPosition(getWrapGuides()[0]) > 0);
 
       (
         await lumine.workspace.copyPaneItem(lumine.workspace.getActivePane().getActiveItem(), {
@@ -41,17 +43,17 @@ describe("Wrap Guide", () => {
           splitDirection: "right",
         })
       ).pane;
-      expect(lumine.workspace.getTextEditors().length).toBe(2);
-      expect(getWrapGuides().length).toBe(2);
-      expect(getLeftPosition(getWrapGuides()[0])).toBeGreaterThan(0);
-      expect(getLeftPosition(getWrapGuides()[1])).toBeGreaterThan(0);
+      assert.equal(lumine.workspace.getTextEditors().length, 2);
+      assert.equal(getWrapGuides().length, 2);
+      assert.ok(getLeftPosition(getWrapGuides()[0]) > 0);
+      assert.ok(getLeftPosition(getWrapGuides()[1]) > 0);
     });
 
     it("positions the guide at the configured column", () => {
       const width = editor.getDefaultCharWidth() * wrapGuide.getDefaultColumn();
-      expect(width).toBeGreaterThan(0);
-      expect(Math.abs(getLeftPosition(wrapGuide.firstChild) - width)).toBeLessThan(1);
-      expect(wrapGuide.firstChild).toBeVisible();
+      assert.ok(width > 0);
+      assert.ok(Math.abs(getLeftPosition(wrapGuide.firstChild) - width) < 1);
+      assert.ok(wrapGuide.firstChild.offsetWidth !== 0 || wrapGuide.firstChild.offsetHeight !== 0);
     });
   });
 
@@ -61,7 +63,7 @@ describe("Wrap Guide", () => {
     });
 
     it("disposes of all wrap guides", () => {
-      expect(getWrapGuides().length).toBe(0);
+      assert.equal(getWrapGuides().length, 0);
     });
   });
 });

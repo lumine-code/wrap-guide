@@ -1,3 +1,6 @@
+const { isDeepStrictEqual } = require("node:util");
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Wrap Guide preferred line length", () => {
   let editor, guide, scope, selector;
 
@@ -8,9 +11,9 @@ describe("Wrap Guide preferred line length", () => {
     editor = await lumine.workspace.open();
     scope = editor.getRootScopeDescriptor();
     selector = `.${editor.getGrammar().scopeName}`;
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     guide = pack.mainModule.wrapGuides.get(editor);
-    expect(guide).toBeDefined();
+    assert.notEqual(guide, undefined);
   });
 
   afterEach(async () => {
@@ -19,8 +22,9 @@ describe("Wrap Guide preferred line length", () => {
   });
 
   function expectGuideAt(column) {
-    expect(guide.element.querySelectorAll(".wrap-guide").length).toBe(1);
-    expect(guide.element.firstElementChild.style.left).toBe(
+    assert.equal(guide.element.querySelectorAll(".wrap-guide").length, 1);
+    assert.equal(
+      guide.element.firstElementChild.style.left,
       `${Math.round(editor.getElement().getDefaultCharacterWidth() * column)}px`,
     );
   }
@@ -30,33 +34,33 @@ describe("Wrap Guide preferred line length", () => {
     expectGuideAt(80);
     lumine.config.set("editor.preferredLineLength", 100);
     expectGuideAt(100);
-    expect(guide.element.firstElementChild).toBe(line);
+    assert.equal(guide.element.firstElementChild, line);
   });
 
-  it("coalesces activation updates and ignores a copied frame after teardown", () => {
+  it("coalesces activation updates and ignores a copied frame after teardown", (t) => {
     guide.guideFrame.cancel();
     const owner = editor.getElement().ownerDocument.defaultView;
     const callbacks = [];
-    const request = spyOn(owner, "requestAnimationFrame").and.callFake((callback) =>
+    const request = t.mock.method(owner, "requestAnimationFrame", (callback) =>
       callbacks.push(callback),
     );
-    const cancel = spyOn(owner, "cancelAnimationFrame");
-    const update = spyOn(guide, "updateGuide").and.callThrough();
+    const cancel = t.mock.method(owner, "cancelAnimationFrame", () => {});
+    const update = t.mock.method(guide, "updateGuide");
     try {
       guide.scheduleGuideUpdate();
       guide.scheduleGuideUpdate();
-      expect(callbacks.length).toBe(1);
+      assert.equal(callbacks.length, 1);
       callbacks[0](1);
-      expect(update).toHaveBeenCalledTimes(1);
+      assert.equal(update.mock.callCount(), 1);
 
       guide.scheduleGuideUpdate();
       guide.destroy();
-      expect(cancel).toHaveBeenCalledWith(2);
+      assert.ok(cancel.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [2])));
       callbacks[1](2);
-      expect(update).toHaveBeenCalledTimes(1);
+      assert.equal(update.mock.callCount(), 1);
     } finally {
-      request.and.callThrough();
-      cancel.and.callThrough();
+      request.mock.restore();
+      cancel.mock.restore();
     }
   });
 
@@ -73,13 +77,14 @@ describe("Wrap Guide preferred line length", () => {
     lumine.config.set("editor.preferredLineLength", 100);
     lumine.config.set("editor.preferredLineLength", 90);
 
-    expect(editor.getPreferredLineLength()).toBe(90);
+    assert.equal(editor.getPreferredLineLength(), 90);
     expectGuideAt(90);
-    expect(
+    assert.equal(
       lumine.config
         .getAll("editor.preferredLineLength", { scope })
         .every((source) => source.scopeSelector === "*"),
-    ).toBe(true);
+      true,
+    );
   });
 
   it("restores the global width when a core language override is removed", () => {
@@ -90,22 +95,25 @@ describe("Wrap Guide preferred line length", () => {
     expectGuideAt(80);
   });
 
-  it("does not write configuration in response to a core width change", () => {
-    spyOn(lumine.config, "set").and.callThrough();
+  it("does not write configuration in response to a core width change", (t) => {
+    t.mock.method(lumine.config, "set");
 
     lumine.config.set("editor.preferredLineLength", 90);
 
     expectGuideAt(90);
-    expect(lumine.config.set.calls.allArgs()).toEqual([["editor.preferredLineLength", 90]]);
+    assert.deepEqual(
+      lumine.config.set.mock.calls.map((call) => call.arguments),
+      [["editor.preferredLineLength", 90]],
+    );
   });
 
-  it("releases the model width subscription when the package deactivates", async () => {
-    spyOn(guide, "updateGuide").and.callThrough();
+  it("releases the model width subscription when the package deactivates", async (t) => {
+    t.mock.method(guide, "updateGuide");
     await lumine.packages.deactivatePackage("wrap-guide");
 
     await editor.update({ preferredLineLength: 100 });
 
-    expect(guide.element.isConnected).toBe(false);
-    expect(guide.updateGuide).not.toHaveBeenCalled();
+    assert.equal(guide.element.isConnected, false);
+    assert.equal(guide.updateGuide.mock.callCount(), 0);
   });
 });

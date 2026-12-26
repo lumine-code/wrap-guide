@@ -17,7 +17,8 @@
   "main": "./lib/main",
   "files": [
     "lib",
-    "spec",
+    "test/integration",
+    "test/helpers.js",
     "styles",
     "THIRD_PARTY_NOTICES"
   ],
@@ -35,7 +36,7 @@
     "language-coffee-script"
   ],
   "scripts": {
-    "test": "lumine --test spec",
+    "test": "lumine --test test/integration",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
