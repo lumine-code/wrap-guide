@@ -19,6 +19,20 @@ describe("Wrap Guide", () => {
   });
 
   describe("package activation", () => {
+    it("routes activation to one guide without adding workspace listeners per editor", async (t) => {
+      const { workspace } = lumine;
+      const main = lumine.packages.getActivePackage("wrap-guide").mainModule;
+      const subscribe = t.mock.method(workspace, "onDidChangeActiveTextEditor");
+      const others = [];
+      for (let i = 0; i < 4; i++) others.push(await workspace.open());
+      assert.equal(subscribe.mock.callCount(), 0);
+      const selected = t.mock.method(main.wrapGuides.get(editor), "scheduleGuideUpdate");
+      const hidden = t.mock.method(main.wrapGuides.get(others[0]), "scheduleGuideUpdate");
+      workspace.getActivePane().activateItem(editor);
+      assert.equal(selected.mock.callCount(), 1);
+      assert.equal(hidden.mock.callCount(), 0);
+    });
+
     it("releases editor listener handles after repeated editor closure", async () => {
       const main = lumine.packages.getActivePackage("wrap-guide").mainModule;
       const initialSize = main.subscriptions.disposables.size;
