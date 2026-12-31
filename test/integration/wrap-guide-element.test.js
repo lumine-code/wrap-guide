@@ -84,6 +84,7 @@ describe("WrapGuideElement", function () {
         const width = editor.getDefaultCharWidth() * wrapGuide.getDefaultColumn();
         assert.ok(width > 0);
         assert.ok(Math.abs(getLeftPosition(wrapGuide.firstChild) - width) < 1);
+        assert.equal(getComputedStyle(wrapGuide.firstChild).transform, "none");
         assert.ok(wrapGuide.offsetWidth !== 0 || wrapGuide.offsetHeight !== 0);
       });
     });
@@ -121,6 +122,37 @@ describe("WrapGuideElement", function () {
         assert.ok(
           wrapGuide.firstChild.offsetWidth !== 0 || wrapGuide.firstChild.offsetHeight !== 0,
         );
+      });
+
+      it("defers hidden geometry until the first visible layout", async (t) => {
+        const guide = lumine.packages
+          .getActivePackage("wrap-guide")
+          .mainModule.wrapGuides.get(editor);
+        const line = wrapGuide.firstElementChild;
+        const initial = line.style.left;
+        await lumine.workspace.open();
+        await conditionPromise(() => !editorElement.isVisible(), "hide the first editor");
+        const position = t.mock.method(guide, "positionGuide");
+        const next = t.mock.method(editorElement, "getNextUpdatePromise");
+        guide.scheduleGuideUpdate();
+        assert.equal(guide.guideFrame.pending, false);
+        await editor.update({ preferredLineLength: 40 });
+        lumine.config.set("editor.fontSize", lumine.config.get("editor.fontSize") + 4);
+        assert.equal(next.mock.callCount(), 0);
+        assert.equal(position.mock.callCount(), 0);
+        assert.equal(line.style.left, initial);
+
+        let revealed;
+        const subscription = editorElement.onDidChangeVisibility((visible) => {
+          if (visible) revealed = line.style.left;
+        });
+        t.after(() => subscription.dispose());
+        lumine.workspace.getActivePane().activateItem(editor);
+        await conditionPromise(() => revealed != null, "show the first editor");
+        assert.ok(wrapGuide.firstElementChild === line, "reuse the guide across tab changes");
+        const width = editorElement.getDefaultCharacterWidth();
+        assert.ok(width > 0);
+        assert.equal(revealed, `${Math.round(width * 40)}px`);
       });
     });
 
@@ -160,7 +192,7 @@ describe("WrapGuideElement", function () {
     });
 
     describe("when the editor's scroll left changes", () =>
-      it("updates the wrap guide position to a relative position on screen", async () => {
+      it("updates the wrap guide position to a relative position on screen", async (t) => {
         editor.setSoftWrapped(false);
         editor.setText("a long line which causes the editor to scroll");
         editorElement.style.width = "100px";
@@ -169,8 +201,13 @@ describe("WrapGuideElement", function () {
 
         const initial = getLeftPosition(wrapGuide.firstChild);
         assert.ok(initial > 0);
+        const guide = lumine.packages
+          .getActivePackage("wrap-guide")
+          .mainModule.wrapGuides.get(editor);
+        const enabled = t.mock.method(guide, "isEnabled");
         editorElement.setScrollLeft(10);
         assert.equal(getLeftPosition(wrapGuide.firstChild), initial - 10);
+        assert.equal(enabled.mock.callCount(), 0);
         assert.ok(
           wrapGuide.firstChild.offsetWidth !== 0 || wrapGuide.firstChild.offsetHeight !== 0,
         );
